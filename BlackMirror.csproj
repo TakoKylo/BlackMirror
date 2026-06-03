@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net4.8</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>BlackMirror</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Single self-contained plugin DLL: the loader does
+         Directory.GetFiles(folder,"*.dll").FirstOrDefault(), so the plugin
+         folder must contain exactly one DLL. -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+  <!-- Release builds: no .pdb so it isn't uploaded to the workshop -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <!-- Only compile our own sources -->
+  <ItemGroup>
+    <Compile Remove="Puck\**" />
+    <EmbeddedResource Remove="Puck\**" />
+    <None Remove="Puck\**" />
+  </ItemGroup>
+
+  <!-- Game install paths -->
+  <PropertyGroup>
+    <GameDir>C:\Program Files (x86)\Steam\steamapps\common\Puck</GameDir>
+    <GameManaged>$(GameDir)\Puck_Data\Managed</GameManaged>
+    <DeployDir>$(GameDir)\Plugins\BlackMirror</DeployDir>
+  </PropertyGroup>
+
+  <!--
+    Reference EVERY DLL from the live game's Managed folder so we always build
+    against the current build (B897). Exclude BCL/system DLLs that conflict with
+    the .NET Framework reference assemblies provided by the SDK (mscorlib,
+    netstandard, System.*) to avoid CS0433 duplicate-type errors.
+  -->
+  <ItemGroup>
+    <GameLibs Include="$(GameManaged)\*.dll"
+              Exclude="$(GameManaged)\System.dll;$(GameManaged)\System.*.dll;$(GameManaged)\mscorlib.dll;$(GameManaged)\netstandard.dll" />
+    <Reference Include="@(GameLibs)">
+      <HintPath>%(GameLibs.FullPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Copy DLL into the game's Plugins folder after build -->
+  <Target Name="CopyToPuckPlugins" AfterTargets="Build">
+    <MakeDir Directories="$(DeployDir)" />
+    <Delete Files="$(DeployDir)\$(AssemblyName).pdb" Condition="Exists('$(DeployDir)\$(AssemblyName).pdb')" />
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(DeployDir)" OverwriteReadOnlyFiles="true" />
+    <Message Importance="high" Text="Copied $(AssemblyName).dll -> $(DeployDir)" />
+  </Target>
+
+</Project>
